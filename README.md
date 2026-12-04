@@ -31,6 +31,17 @@ Voor gewoon gebruik heb je geen API-sleutel nodig. Alleen de optionele OpenAI-fu
 
 Kies **Klantprofielen met auto’s** en voer 1 tot 333 klanten in. Elke fictieve klant krijgt één tot drie auto’s op naam. De uitvoer bevat één rij per auto. Groepeer op **Klantnummer** om alle auto’s van dezelfde eigenaar bij elkaar te zien. Op elke rij staan ook de naam en contactgegevens van de eigenaar, de voertuiggegevens en de datum waarop de auto op diens naam kwam. De kentekens met `TEST-` zijn fictief.
 
+### Gekoppelde datasets
+
+Open **Gekoppelde datasets** en kies een scenario. Gebruik **Eerst een voorbeeld bekijken** om vijf rijen per tabel te bekijken. Download één Excel-bestand met een werkblad per tabel, een ZIP met losse CSV-bestanden of één JSON-bestand met alle tabellen. Je kunt per tabel optionele kolommen weglaten. De kolommen die voor de koppelingen nodig zijn, staan altijd in de uitvoer.
+
+| Scenario | Hoe je de tabellen koppelt |
+| --- | --- |
+| Klanten, auto’s en bronsystemen (1–333 klanten) | Koppel `klanten` via `klantnummer` aan `registraties`. Zoek vanuit een registratie het voertuig via `voertuig_id` en vervolgens het bronsysteem via `bron_id`. Alle auto’s van dezelfde klant verwijzen naar hetzelfde bronsysteem. |
+| Bedrijven en huurauto’s (1–1.000 contracten) | Koppel `verhuur` aan `bedrijven` via `bedrijf_id`, aan `voertuigen` via `voertuig_id` of `kenteken` en aan `vestigingen` via `ophaal_vestiging_id` en `inlever_vestiging_id`. Bedrijven en auto’s kunnen in meerdere contracten voorkomen. |
+
+Huurstatussen zijn **Afgerond**, **Lopend** of **Gereserveerd**, ten opzichte van het vaste peilmoment in de interface. Lopende en gereserveerde contracten hebben nog geen werkelijke eindtijd. Genereer of download de gekoppelde tabellen met dezelfde instellingen en seed als je ze later samen wilt gebruiken.
+
 ## Mogelijkheden
 
 - Standaardsets voor personen, bedrijven, auto's en computers, of zelf samenstellen

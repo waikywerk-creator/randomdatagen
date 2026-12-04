@@ -10,6 +10,20 @@ button, input, select, textarea { font: inherit; }
 button, input, select, textarea, summary { outline-offset: 4px; }
 [hidden] { display: none !important; }
 .page { max-width: 1440px; width: calc(100% - 64px); margin: auto; padding: 48px 0 20px; }
+.generator-nav, .scenario-nav { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 24px; }
+.generator-nav a { padding: 8px 12px; border-radius: 8px; color: var(--accent-dark); font-size: .85rem; font-weight: 700; }
+.generator-nav a[aria-current], .generator-nav a:hover, .scenario-nav a[aria-current] { background: #e9f3e9; }
+.related-header { margin-bottom: 24px; }
+.scenario-nav a { display: inline-flex; align-items: center; text-decoration: none; }
+.related-tables { padding: 24px; }
+.related-table { margin-top: 16px; padding: 14px; border: 1px solid var(--line); border-radius: 9px; }
+.related-table summary { cursor: pointer; font-size: .9rem; font-weight: 700; }
+.omit-fields { display: flex; flex-wrap: wrap; gap: 4px 16px; margin: 12px 0 0; padding: 0; border: 0; }
+.omit-fields legend { margin-bottom: 5px; font-size: .78rem; font-weight: 700; }
+.omit-fields label { display: inline-flex; align-items: center; gap: 6px; margin: 0; min-height: 32px; }
+.omit-fields input { width: auto; min-height: auto; accent-color: var(--accent); }
+.related-preview { margin-top: 24px; }
+.related-preview h3 { margin: 0; font-size: 1rem; }
 .masthead { display: flex; justify-content: space-between; align-items: center; gap: 24px; margin-bottom: 34px; }
 .eyebrow, .step { color: var(--accent); font-size: .72rem; font-weight: 800; letter-spacing: .09em; text-transform: uppercase; }
 .eyebrow { margin: 0 0 12px; }

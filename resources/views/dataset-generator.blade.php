@@ -18,6 +18,10 @@
     $countSettings = $presets[$currentDataset]['count_settings'] ?? $defaultCountSettings;
 @endphp
 <main class="page">
+    <nav class="generator-nav" aria-label="Type dataset">
+        <a href="{{ route('generator.index') }}" aria-current="page">Eén tabel</a>
+        <a href="{{ route('related.index') }}">Gekoppelde datasets</a>
+    </nav>
     <header class="masthead">
         <div>
             <p class="eyebrow">Jouw tabel. Jouw testdata.</p>
@@ -120,20 +124,7 @@
             </div>
         </div>
         @if ($previewRows)
-            <div class="table-wrap" tabindex="0" aria-label="Voorbeeldgegevens, horizontaal scrollbaar">
-                <table>
-                    <caption class="sr-only">Voorbeeld van de synthetische dataset</caption>
-                    <thead><tr>@foreach ($previewColumns as $column)<th scope="col">{{ $column['name'] }}</th>@endforeach</tr></thead>
-                    <tbody>
-                        @foreach ($previewRows as $record)
-                            <tr>@foreach ($previewColumns as $column)
-                                @php($value = $record[$column['name']] ?? null)
-                                <td>{{ is_bool($value) ? ($value ? 'Ja' : 'Nee') : ($value === null || $value === '' ? '—' : $value) }}</td>
-                            @endforeach</tr>
-                        @endforeach
-                    </tbody>
-                </table>
-            </div>
+            @include('partials.dataset-preview', ['caption' => 'Voorbeeld van de synthetische dataset'])
         @endif
     </section>
     <footer class="page-footer">Nederlandse testdata · Excel, CSV en JSON · Geen account nodig</footer>
