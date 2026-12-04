@@ -33,9 +33,12 @@ class GenerateDatasetRequest extends FormRequest
 
     public function rules(DatasetCatalog $catalog): array
     {
+        $dataset = $this->input('dataset');
+        $maxCount = $catalog->countSettings(is_string($dataset) ? $dataset : null)['max'];
+
         return [
             'dataset' => ['required', Rule::in(array_keys($catalog->presets()))],
-            'count' => ['required', 'integer', 'min:1', 'max:'.config('datasets.max_rows')],
+            'count' => ['required', 'integer', 'min:1', 'max:'.$maxCount],
             'seed' => ['nullable', 'integer', 'between:0,2147483647'],
             'format' => ['required', Rule::in(['csv', 'xlsx', 'json'])],
             'columns' => ['required', 'array', 'list', 'min:1', 'max:'.config('datasets.max_columns')],
@@ -100,6 +103,8 @@ class GenerateDatasetRequest extends FormRequest
 
     public function messages(): array
     {
+        $isCustomerProfiles = $this->input('dataset') === 'customer_profiles';
+
         return [
             'required' => ':attribute is verplicht.',
             'string' => ':attribute moet tekst zijn.',
@@ -107,8 +112,8 @@ class GenerateDatasetRequest extends FormRequest
             'numeric' => ':attribute moet een getal zijn.',
             'in' => 'Kies een geldige waarde voor :attribute.',
             'between' => ':attribute valt buiten het toegestane bereik.',
-            'count.min' => 'Genereer minimaal één rij.',
-            'count.max' => 'Je kunt per keer maximaal 1.000 rijen genereren.',
+            'count.min' => $isCustomerProfiles ? 'Genereer minimaal één klant.' : 'Genereer minimaal één rij.',
+            'count.max' => $isCustomerProfiles ? 'Je kunt per keer maximaal :max klanten genereren.' : 'Je kunt per keer maximaal :max rijen genereren.',
             'columns.required' => 'Voeg minimaal één kolom toe.',
             'columns.min' => 'Voeg minimaal één kolom toe.',
             'columns.max' => 'Je kunt maximaal 50 kolommen gebruiken.',
@@ -121,7 +126,7 @@ class GenerateDatasetRequest extends FormRequest
     public function attributes(): array
     {
         return [
-            'dataset' => 'Het onderwerp', 'count' => 'Het aantal rijen', 'seed' => 'De seed',
+            'dataset' => 'Het onderwerp', 'count' => 'Het aantal', 'seed' => 'De seed',
             'format' => 'Het bestandsformaat', 'columns.*.name' => 'De kolomnaam',
             'columns.*.type' => 'Het kolomtype', 'columns.*.min' => 'Het minimum',
             'columns.*.max' => 'Het maximum', 'columns.*.decimals' => 'Het aantal decimalen',

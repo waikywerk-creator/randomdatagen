@@ -41,6 +41,7 @@ class DatasetGeneratorController extends Controller
                 'meta' => [
                     'dataset' => $options['dataset'], 'count' => count($records),
                     'seed' => $options['seed'], 'synthetic' => true, 'columns' => $options['columns'],
+                    ...($options['dataset'] === 'customer_profiles' ? ['customer_count' => $options['count']] : []),
                 ],
                 'data' => $records,
             ], 200, [
@@ -73,6 +74,7 @@ class DatasetGeneratorController extends Controller
         return view('dataset-generator', [
             'options' => $options, 'records' => $records,
             'presets' => $this->catalog->presets(), 'types' => $this->catalog->types(),
+            'defaultCountSettings' => $this->catalog->countSettings(),
         ]);
     }
 }

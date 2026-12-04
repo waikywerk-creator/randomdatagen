@@ -207,9 +207,13 @@
 
     preset.addEventListener('change', () => {
         const selected = catalog.presets[preset.value];
+        const countSettings = selected.count_settings ?? catalog.defaultCountSettings;
         [...columns.children].forEach(discardSuggestion);
         columns.replaceChildren(...selected.columns.map(createColumn));
         document.getElementById('preset-description').textContent = selected.description;
+        document.getElementById('count').max = countSettings.max;
+        document.getElementById('count-label').textContent = countSettings.label;
+        document.getElementById('count-hint').textContent = `1 t/m ${countSettings.max.toLocaleString('nl-NL')} ${countSettings.unit} per bestand.`;
         status.textContent = `Standaardkolommen voor ${selected.label.toLowerCase()} geladen.`;
         reindex();
     });

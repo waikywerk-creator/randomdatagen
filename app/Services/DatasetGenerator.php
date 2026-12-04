@@ -41,33 +41,45 @@ class DatasetGenerator
         ['ASUS', 'Zenbook 14 OLED UX3402', 'Intel Core i7-1260P', [16], [512, 1024], 'Windows 11'],
     ];
 
-    public function __construct(private readonly CustomerGenerator $customers) {}
+    public function __construct(
+        private readonly CustomerGenerator $customers,
+        private readonly DatasetCatalog $catalog,
+    ) {}
 
     /** @return list<array<string, bool|int|float|string|null>> */
     public function generate(array $columns, int $count, int $seed, string $dataset = 'people'): array
     {
-        if ($count < 1 || $count > config('datasets.max_rows') || count($columns) < 1 || count($columns) > config('datasets.max_columns')) {
+        if ($count < 1 || $count > $this->catalog->countSettings($dataset)['max'] || count($columns) < 1 || count($columns) > config('datasets.max_columns')) {
             throw new InvalidArgumentException('Invalid dataset dimensions.');
         }
 
         $people = $this->customers->generate($count, 'private', $this->seed($seed, 'people'));
         $companies = $this->customers->generate($count, 'business', $this->seed($seed, 'companies'));
+        $maxCars = $this->catalog->presets()[$dataset]['max_cars_per_customer'] ?? 1;
         $records = [];
 
         foreach ($people as $index => $person) {
-            $sequence = $index + 1;
-            $rowSeed = $this->seed($seed, 'row:'.$sequence);
-            $car = $this->car(new DeterministicRandom($this->seed($rowSeed, 'car')));
-            $computer = $this->computer(new DeterministicRandom($this->seed($rowSeed, 'computer')));
-            $record = [];
+            $customerSequence = $index + 1;
+            $customerSeed = $this->seed($seed, 'row:'.$customerSequence);
+            $carCount = (new DeterministicRandom($this->seed($customerSeed, 'car-count')))->integer(1, $maxCars);
+            $person['username'] = Str::slug($person['full_name'], '.').'.'.$customerSequence;
 
-            foreach ($columns as $column) {
-                // Stable per column: moving/removing other columns does not change its values.
-                $random = new DeterministicRandom($this->seed($rowSeed, $column['type'].':'.$column['name']));
-                $record[$column['name']] = $this->value($column, $sequence, $rowSeed, $random, $person, $companies[$index], $car, $computer, $dataset);
+            for ($carIndex = 0; $carIndex < $carCount; $carIndex++) {
+                $sequence = count($records) + 1;
+                $rowSeed = $this->seed($seed, 'row:'.$sequence);
+                $car = $this->car(new DeterministicRandom($this->seed($rowSeed, 'car')));
+                $computer = $this->computer(new DeterministicRandom($this->seed($rowSeed, 'computer')));
+                $record = [];
+
+                foreach ($columns as $column) {
+                    // A job belongs to the owner; other random values belong to the row.
+                    $columnSeed = $column['type'] === 'job_title' ? $customerSeed : $rowSeed;
+                    $random = new DeterministicRandom($this->seed($columnSeed, $column['type'].':'.$column['name']));
+                    $record[$column['name']] = $this->value($column, $sequence, $rowSeed, $random, $person, $companies[$index], $car, $computer, $dataset);
+                }
+
+                $records[] = $record;
             }
-
-            $records[] = $record;
         }
 
         return $records;
@@ -82,8 +94,7 @@ class DatasetGenerator
             'id' => $sequence,
             'uuid' => substr($uuid, 0, 8).'-'.substr($uuid, 8, 4).'-4'.substr($uuid, 13, 3).'-8'.substr($uuid, 17, 3).'-'.substr($uuid, 20, 12),
             'code' => sprintf('ART-%06d', $sequence),
-            'first_name', 'infix', 'last_name', 'full_name', 'date_of_birth', 'email', 'phone' => $person[$column['type']],
-            'username' => Str::slug($person['full_name'], '.').'.'.$sequence,
+            'customer_number', 'first_name', 'infix', 'last_name', 'full_name', 'date_of_birth', 'email', 'phone', 'username' => $person[$column['type']],
             'job_title' => $random->pick(['Developer', 'Projectmanager', 'Accountmanager', 'Analist', 'Ontwerper', 'Administratief medewerker', 'Adviseur']),
             'website' => $company['website'],
             'address' => trim($address['street'].' '.$address['house_number'].($address['house_number_addition'] ?? '')),
@@ -95,6 +106,8 @@ class DatasetGenerator
             'department' => $random->pick(['IT', 'Verkoop', 'Marketing', 'Financiën', 'HR', 'Logistiek', 'Klantenservice']),
             'car_make', 'car_model', 'car_year', 'car_color', 'car_fuel', 'car_mileage' => $car[$column['type']],
             'car_reference' => 'SYN-AUTO-'.strtoupper(substr(hash('sha256', $seed.':car'), 0, 12)).'-'.$sequence,
+            'car_test_plate' => sprintf('TEST-%06d', $sequence),
+            'car_registered_on' => $this->carRegistrationDate($car['car_year'], $person['date_of_birth'], $seed),
             'computer_brand', 'computer_model', 'computer_cpu', 'computer_ram', 'computer_storage', 'computer_os' => $computer[$column['type']],
             'serial_number' => 'SYN-PC-'.strtoupper(substr(hash('sha256', $seed.':pc'), 0, 12)).'-'.$sequence,
             'integer', 'decimal', 'price', 'percentage' => $this->number($column, $random),
@@ -124,6 +137,17 @@ class DatasetGenerator
             'car_color' => $random->pick(['Zwart', 'Wit', 'Grijs', 'Blauw', 'Rood', 'Zilver', 'Groen']),
             'car_mileage' => $random->integer(3000, 25000) * (2026 - $year),
         ];
+    }
+
+    private function carRegistrationDate(int $year, string $birthDate, int $seed): string
+    {
+        $adultSince = (new DateTimeImmutable($birthDate))->modify('+18 years')->format('Y-m-d');
+
+        return $this->date([
+            'type' => 'date',
+            'from' => max($year.'-01-01', $adultSince),
+            'to' => '2025-12-31',
+        ], new DeterministicRandom($this->seed($seed, 'car-registration')));
     }
 
     private function computer(DeterministicRandom $random): array

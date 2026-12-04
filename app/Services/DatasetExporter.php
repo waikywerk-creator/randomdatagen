@@ -71,7 +71,7 @@ class DatasetExporter
         if ($value === null) {
             return [null, DataType::TYPE_NULL];
         }
-        if (in_array($type, ['date', 'datetime', 'date_of_birth'], true)) {
+        if (in_array($type, ['date', 'datetime', 'date_of_birth', 'car_registered_on'], true)) {
             return [Date::PHPToExcel(new DateTimeImmutable($value, new DateTimeZone('UTC'))), DataType::TYPE_NUMERIC];
         }
         if ($type === 'time') {
@@ -99,7 +99,7 @@ class DatasetExporter
         $suffix = $decimals > 0 ? '.'.str_repeat('0', $decimals) : '';
 
         return match ($column['type']) {
-            'date', 'date_of_birth' => 'dd-mm-yyyy',
+            'date', 'date_of_birth', 'car_registered_on' => 'dd-mm-yyyy',
             'datetime' => 'dd-mm-yyyy hh:mm:ss',
             'time' => 'hh:mm:ss',
             'price' => '"€" #,##0'.$suffix,

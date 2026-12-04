@@ -14,8 +14,16 @@ class DatasetGeneratorTest extends TestCase
         foreach ($this->app->make(DatasetCatalog::class)->presets() as $key => $preset) {
             $first = $generator->generate($preset['columns'], 40, 12345, $key);
             $this->assertSame($first, $generator->generate($preset['columns'], 40, 12345, $key));
-            $this->assertCount(40, $first);
             $this->assertSame(array_column($preset['columns'], 'name'), array_keys($first[0]));
+
+            if ($key === 'customer_profiles') {
+                $this->assertCount(40, array_unique(array_column($first, 'Klantnummer')));
+                $this->assertCount(count($first), array_unique(array_column($first, 'Fictief kenteken')));
+
+                continue;
+            }
+
+            $this->assertCount(40, $first);
             $this->assertCount(40, array_unique(array_column($first, 'ID')));
         }
     }

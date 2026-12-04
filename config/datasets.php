@@ -7,6 +7,7 @@ $groups = [
         'id' => 'Oplopend nummer', 'uuid' => 'Unieke ID (UUID)', 'code' => 'Artikelcode',
     ],
     'Personen en contact' => [
+        'customer_number' => 'Klantnummer',
         'first_name' => 'Voornaam', 'infix' => 'Tussenvoegsel', 'last_name' => 'Achternaam',
         'full_name' => 'Volledige naam', 'date_of_birth' => 'Geboortedatum', 'job_title' => 'Functie',
         'email' => 'E-mailadres', 'phone' => 'Telefoonnummer', 'username' => 'Gebruikersnaam',
@@ -24,7 +25,8 @@ $groups = [
     'Auto’s' => [
         'car_make' => 'Automerk', 'car_model' => 'Automodel', 'car_year' => 'Bouwjaar',
         'car_color' => 'Autokleur', 'car_fuel' => 'Brandstof', 'car_mileage' => 'Kilometerstand',
-        'car_reference' => 'Voertuigreferentie',
+        'car_reference' => 'Voertuigreferentie', 'car_test_plate' => 'Fictief kenteken',
+        'car_registered_on' => 'Op naam sinds',
     ],
     'Computers' => [
         'computer_brand' => 'Computermerk', 'computer_model' => 'Computermodel',
@@ -56,8 +58,11 @@ $columns = static function (array $fields): array {
     );
 };
 
+$maxRows = 1000;
+$maxCarsPerCustomer = 3;
+
 return [
-    'max_rows' => 1000,
+    'max_rows' => $maxRows,
     'max_columns' => 50,
     'types' => $types,
     'presets' => [
@@ -69,6 +74,22 @@ return [
                 'Achternaam' => 'last_name', 'Volledige naam' => 'full_name',
                 'Geboortedatum' => 'date_of_birth', 'E-mail' => 'email',
                 'Telefoon' => 'phone', 'Adres' => 'address', 'Postcode' => 'postal_code', 'Plaats' => 'city',
+            ]),
+        ],
+        'customer_profiles' => [
+            'label' => 'Klantprofielen met auto’s',
+            'description' => 'Elke fictieve klant krijgt 1 tot 3 auto’s op naam. Elke auto krijgt een eigen rij met het klantnummer van de eigenaar.',
+            'max_cars_per_customer' => $maxCarsPerCustomer,
+            'count_settings' => [
+                'label' => 'Aantal klanten', 'unit' => 'klanten', 'max' => intdiv($maxRows, $maxCarsPerCustomer),
+            ],
+            'columns' => $columns([
+                'Klantnummer' => 'customer_number', 'Volledige naam' => 'full_name',
+                'Geboortedatum' => 'date_of_birth', 'E-mail' => 'email', 'Telefoon' => 'phone',
+                'Adres' => 'address', 'Postcode' => 'postal_code', 'Plaats' => 'city',
+                'Fictief kenteken' => 'car_test_plate', 'Merk' => 'car_make', 'Model' => 'car_model',
+                'Bouwjaar' => 'car_year', 'Kleur' => 'car_color', 'Brandstof' => 'car_fuel',
+                'Kilometerstand' => 'car_mileage', 'Op naam sinds' => 'car_registered_on',
             ]),
         ],
         'companies' => [

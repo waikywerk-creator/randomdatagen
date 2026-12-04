@@ -15,6 +15,7 @@
     $previewRows = array_slice($records, 0, 10);
     $previewColumns = $options['columns'];
     $currentDataset = is_string($current['dataset'] ?? null) ? $current['dataset'] : 'people';
+    $countSettings = $presets[$currentDataset]['count_settings'] ?? $defaultCountSettings;
 @endphp
 <main class="page">
     <header class="masthead">
@@ -52,9 +53,9 @@
                     <p class="hint" id="preset-description">{{ $presets[$currentDataset]['description'] ?? '' }}</p>
                 </div>
                 <div class="field">
-                    <label for="count">Aantal rijen</label>
-                    <input id="count" name="count" type="number" min="1" max="{{ config('datasets.max_rows') }}" step="1" value="{{ is_scalar($current['count']) ? $current['count'] : 100 }}" required>
-                    <span class="hint">1 t/m {{ number_format(config('datasets.max_rows'), 0, ',', '.') }} rijen per bestand.</span>
+                    <label for="count" id="count-label">{{ $countSettings['label'] }}</label>
+                    <input id="count" name="count" type="number" min="1" max="{{ $countSettings['max'] }}" step="1" value="{{ is_scalar($current['count']) ? $current['count'] : 100 }}" aria-describedby="count-hint" required>
+                    <span class="hint" id="count-hint">1 t/m {{ number_format($countSettings['max'], 0, ',', '.') }} {{ $countSettings['unit'] }} per bestand.</span>
                 </div>
                 <div class="field">
                     <label for="format">Bestandsformaat</label>
@@ -107,7 +108,11 @@
                 <h2 id="preview-title">{{ $previewRows ? 'Zo ziet je dataset eruit.' : 'Je volgende dataset begint hierboven.' }}</h2>
                 <p class="hint" id="preview-status" aria-live="polite">
                     @if ($previewRows)
-                        Eerste {{ count($previewRows) }} van {{ count($records) }} rijen · {{ count($previewColumns) }} kolommen · seed {{ $options['seed'] }}.
+                        Eerste {{ count($previewRows) }} van {{ count($records) }} rijen
+                        @if ($options['dataset'] === 'customer_profiles')
+                            · {{ $options['count'] }} {{ $options['count'] === 1 ? 'klant' : 'klanten' }}
+                        @endif
+                        · {{ count($previewColumns) }} kolommen · seed {{ $options['seed'] }}.
                     @else
                         Je kunt direct downloaden of eerst de eerste tien rijen bekijken.
                     @endif
@@ -185,6 +190,6 @@
 <template id="column-template">
     @include('partials.dataset-column', ['index' => '__INDEX__', 'column' => ['name' => '', 'type' => 'text']])
 </template>
-<script type="application/json" id="dataset-catalog">{!! \Illuminate\Support\Js::encode(['presets' => $presets, 'types' => $types, 'maxColumns' => config('datasets.max_columns'), 'hasPreview' => (bool) $previewRows, 'suggestUrl' => route('datasets.choices.suggest')]) !!}</script>
+<script type="application/json" id="dataset-catalog">{!! \Illuminate\Support\Js::encode(['presets' => $presets, 'types' => $types, 'defaultCountSettings' => $defaultCountSettings, 'maxColumns' => config('datasets.max_columns'), 'hasPreview' => (bool) $previewRows, 'suggestUrl' => route('datasets.choices.suggest')]) !!}</script>
 </body>
 </html>

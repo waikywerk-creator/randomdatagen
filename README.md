@@ -19,13 +19,17 @@ Bij volgende keren starten is alleen `composer run dev` nodig. Stop de server me
 
 ## Quick use
 
-1. Kies **Personen**, **Bedrijven**, **Auto’s**, **Computers** of **Zelf samenstellen**.
+1. Kies **Personen**, **Klantprofielen met auto’s**, **Bedrijven**, **Auto’s**, **Computers** of **Zelf samenstellen**.
 2. Voeg kolommen toe en pas namen, typen en volgorde aan. Bijvoorbeeld **Toegewezen aan** met het type **Volledige naam** bij computers.
-3. Kies het aantal rijen en het bestandsformaat: **Excel**, **CSV** of **JSON**.
+3. Kies het aantal rijen (of het aantal klanten bij klantprofielen) en het bestandsformaat: **Excel**, **CSV** of **JSON**.
 4. Optioneel: vul **Studie** als kolomnaam in en klik op **Waarden voorstellen**. Kies een ingebouwde lijst zonder AI, of OpenAI met je eigen API-sleutel. Bekijk het voorstel en klik op **Gebruik deze keuzelijst**.
 5. Klik op **Genereren en downloaden**. Met **Eerst een voorbeeld bekijken** controleer je vooraf de eerste tien rijen.
 
 Voor gewoon gebruik heb je geen API-sleutel nodig. Alleen de optionele OpenAI-functie gebruikt je eigen sleutel en API-tegoed.
+
+### Klantprofielen met auto’s
+
+Kies **Klantprofielen met auto’s** en voer 1 tot 333 klanten in. Elke fictieve klant krijgt één tot drie auto’s op naam. De uitvoer bevat één rij per auto. Groepeer op **Klantnummer** om alle auto’s van dezelfde eigenaar bij elkaar te zien. Op elke rij staan ook de naam en contactgegevens van de eigenaar, de voertuiggegevens en de datum waarop de auto op diens naam kwam. De kentekens met `TEST-` zijn fictief.
 
 ## Mogelijkheden
 
@@ -147,6 +151,8 @@ Een nieuw lokaal onderwerp voor **Waarden voorstellen** voeg je toe in `config/c
 ## Export en compatibiliteit
 
 `POST /datasets/preview` en `POST /datasets/download` accepteren `dataset`, `count`, een optionele `seed`, `format` (`xlsx`, `csv`, `json`) en een geordende lijst `columns`. Elke kolom bevat `name`, `type` en eventueel `min`, `max`, `decimals`, `from`, `to`, `choices` of `value`.
+
+Met `dataset: customer_profiles` is de invoer `count` het aantal klanten. In de JSON-export geeft `meta.count` het aantal voertuigrijen aan en `meta.customer_count` het aantal klanten.
 
 CSV gebruikt een puntkomma, een UTF-8 BOM voor Excel en bescherming tegen spreadsheet-formules in zowel kolomnamen als tekstwaarden. Negatieve numerieke waarden blijven getallen. Excel behoudt getallen, booleans, datums en tijden als getypeerde cellen, behandelt tekst altijd als letterlijke tekst en bevat filters en een vastgezette kopregel. JSON bevat metadata met het schema, de seed en `synthetic: true`.
 

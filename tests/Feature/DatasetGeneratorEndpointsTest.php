@@ -3,6 +3,7 @@
 namespace Tests\Feature;
 
 use App\Services\DatasetCatalog;
+use DateTimeImmutable;
 use PhpOffice\PhpSpreadsheet\Cell\DataType;
 use PhpOffice\PhpSpreadsheet\IOFactory;
 use PHPUnit\Framework\Attributes\DataProvider;
@@ -35,6 +36,71 @@ class DatasetGeneratorEndpointsTest extends TestCase
         $this->assertSame($preview->viewData('records'), $json->json('data'));
         $this->assertSame(array_column($input['columns'], 'name'), array_keys($json->json('data.0')));
         $preview->assertSee('Genereren en downloaden')->assertSee('RAM (GB)');
+    }
+
+    public function test_customer_profiles_keep_the_same_owner_across_vehicle_rows(): void
+    {
+        $columns = $this->app->make(DatasetCatalog::class)->presets()['customer_profiles']['columns'];
+        $input = $this->input(['dataset' => 'customer_profiles', 'columns' => $columns, 'format' => 'json']);
+        $this->get('/')->assertOk()->assertSee('Klantprofielen met auto’s');
+        $preview = $this->post('/datasets/preview', $input)->assertOk()->assertSee('Aantal klanten');
+        $response = $this->post('/datasets/download', $input)->assertOk()->assertJsonPath('meta.customer_count', 12);
+        $records = $response->json('data');
+        $this->assertSame($preview->viewData('records'), $records);
+        $this->assertSame(count($records), $response->json('meta.count'));
+        $this->assertGreaterThan(12, count($records));
+        $this->assertCount(count($records), array_unique(array_column($records, 'Fictief kenteken')));
+
+        $byOwner = collect($records)->groupBy('Klantnummer');
+        $this->assertCount(12, $byOwner);
+        foreach ($byOwner as $vehicles) {
+            $this->assertLessThanOrEqual(3, $vehicles->count());
+            foreach (['Volledige naam', 'Geboortedatum', 'E-mail', 'Telefoon', 'Adres', 'Postcode', 'Plaats'] as $field) {
+                $this->assertCount(1, $vehicles->pluck($field)->unique());
+            }
+            foreach ($vehicles as $vehicle) {
+                $this->assertStringStartsWith('TEST-', $vehicle['Fictief kenteken']);
+                $this->assertGreaterThanOrEqual($vehicle['Bouwjaar'].'-01-01', $vehicle['Op naam sinds']);
+                $adultSince = (new DateTimeImmutable($vehicle['Geboortedatum']))->modify('+18 years')->format('Y-m-d');
+                $this->assertGreaterThanOrEqual($adultSince, $vehicle['Op naam sinds']);
+            }
+        }
+
+        $csv = $this->post('/datasets/download', array_replace($input, ['format' => 'csv']))->assertOk();
+        $this->assertStringContainsString($records[0]['Fictief kenteken'], $csv->streamedContent());
+        $this->post('/datasets/download', array_replace($input, ['count' => 334]))->assertSessionHasErrors('count');
+    }
+
+    public function test_customer_profile_excel_export_preserves_the_registration_date(): void
+    {
+        $columns = [
+            ['name' => 'Klantnummer', 'type' => 'customer_number'],
+            ['name' => 'Kenteken', 'type' => 'car_test_plate'],
+            ['name' => 'Op naam sinds', 'type' => 'car_registered_on'],
+        ];
+        $input = $this->input(['dataset' => 'customer_profiles', 'columns' => $columns, 'count' => 2]);
+        $excel = $this->post('/datasets/download', $input)->assertOk();
+        $json = $this->post('/datasets/download', array_replace($input, ['format' => 'json']))->assertOk()->json('data');
+
+        $path = tempnam(sys_get_temp_dir(), 'dataset-test-');
+        file_put_contents($path, $excel->streamedContent());
+        $workbook = null;
+        try {
+            $workbook = IOFactory::load($path);
+            $sheet = $workbook->getActiveSheet();
+            $this->assertSame(count($json) + 1, $sheet->getHighestRow());
+            foreach ($json as $index => $record) {
+                $row = $index + 2;
+                $this->assertSame($record['Klantnummer'], $sheet->getCell('A'.$row)->getValue());
+                $this->assertSame($record['Kenteken'], $sheet->getCell('B'.$row)->getValue());
+                $this->assertSame(DataType::TYPE_NUMERIC, $sheet->getCell('C'.$row)->getDataType());
+                $date = new DateTimeImmutable($record['Op naam sinds']);
+                $this->assertSame($date->format('d-m-Y'), $sheet->getCell('C'.$row)->getFormattedValue());
+            }
+        } finally {
+            $workbook?->disconnectWorksheets();
+            unlink($path);
+        }
     }
 
     public function test_an_omitted_seed_is_reported_and_reproduces_the_download(): void
