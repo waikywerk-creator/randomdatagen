@@ -19,6 +19,7 @@ class GenerateRelatedDatasetRequest extends FormRequest
             'count' => ['required', 'integer', 'min:1', 'max:'.$scenario['max_count']],
             'seed' => ['nullable', 'integer', 'between:0,2147483647'],
             'format' => ['required', Rule::in(['xlsx', 'csv', 'json'])],
+            'repeat' => ['sometimes', 'boolean'],
             'omit' => ['sometimes', 'array:'.implode(',', array_keys($scenario['tables']))],
         ];
 
@@ -42,6 +43,7 @@ class GenerateRelatedDatasetRequest extends FormRequest
             'seed.between' => 'Gebruik voor de seed een heel getal van 0 t/m 2147483647.',
             'format.required' => 'Kies Excel, CSV of JSON.',
             'format.in' => 'Kies Excel, CSV of JSON.',
+            'repeat.boolean' => 'Kies of je de herkenbare kolommen wilt herhalen.',
             'omit.array' => 'Kies alleen kolommen uit de tabellen van dit scenario.',
             'omit.*.*.in' => 'Je kunt alleen optionele kolommen weglaten.',
         ];
@@ -53,6 +55,7 @@ class GenerateRelatedDatasetRequest extends FormRequest
         $options['count'] = (int) $options['count'];
         $options['seed'] = isset($options['seed']) ? (int) $options['seed'] : random_int(0, 2147483647);
         $options['omit'] ??= [];
+        $options['repeat'] = $this->boolean('repeat', true);
 
         return $options;
     }

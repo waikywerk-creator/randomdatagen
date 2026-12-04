@@ -12,6 +12,7 @@
     $definition = $scenarios[$scenario];
     $current = array_replace($options, old());
     $omitted = is_array($current['omit'] ?? null) ? $current['omit'] : [];
+    $repeat = in_array($current['repeat'] ?? true, [true, 1, '1'], true);
 @endphp
 <main class="page">
     <nav class="generator-nav" aria-label="Type dataset">
@@ -42,7 +43,7 @@
                 <h2 id="related-settings">{{ $definition['label'] }}</h2>
                 <p class="hint">{{ $definition['description'] }}</p>
                 @if (isset($definition['reference_time']))
-                    <p class="hint">Peilmoment huurstatus: {{ \Carbon\CarbonImmutable::parse($definition['reference_time'])->format('d-m-Y H:i') }}.</p>
+                    <p class="hint">Peilmoment {{ \Carbon\CarbonImmutable::parse($definition['reference_time'])->format('d-m-Y H:i') }}.</p>
                 @endif
                 <div class="field">
                     <label for="related-count">{{ $definition['count_label'] }}</label>
@@ -57,6 +58,16 @@
                         @endforeach
                     </select>
                 </div>
+                @if ($definition['repeated_columns'] ?? false)
+                    <div class="field">
+                        <label for="related-repeat">Overlappende kolommen</label>
+                        <select id="related-repeat" name="repeat" aria-describedby="related-repeat-hint">
+                            <option value="1" @selected($repeat)>Herkenbare kolommen herhalen</option>
+                            <option value="0" @selected(! $repeat)>Alleen koppelvelden herhalen</option>
+                        </select>
+                        <span class="hint" id="related-repeat-hint">Herhaal bijvoorbeeld klantnaam of model in meerdere bestanden. De waarden komen uit dezelfde rij in de brontabel.</span>
+                    </div>
+                @endif
                 <details class="advanced" @if (filled($current['seed'] ?? null)) open @endif>
                     <summary>Herhaalbare data</summary>
                     <div class="field">
@@ -78,6 +89,9 @@
                         <summary>{{ $table['title'] }}</summary>
                         <p class="hint">{{ $table['description'] }}</p>
                         <p class="hint">Vaste kolommen: <code>{{ implode(', ', $table['required']) }}</code></p>
+                        @if ($table['repeated'])
+                            <p class="hint">Herkenbare kolommen uit andere tabellen: <code>{{ implode(', ', $table['repeated']) }}</code></p>
+                        @endif
                         <fieldset class="omit-fields">
                             <legend>Kolommen die je wilt weglaten</legend>
                             @foreach (array_diff(array_keys($table['columns']), $table['required']) as $field)

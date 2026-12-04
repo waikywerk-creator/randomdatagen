@@ -18,26 +18,26 @@ class RelatedDatasetController extends Controller
 
     public function index(string $scenario = 'registraties'): View
     {
-        return $this->view($scenario, ['count' => 20, 'seed' => null, 'format' => 'xlsx', 'omit' => []]);
+        return $this->view($scenario, ['count' => 20, 'seed' => null, 'format' => 'xlsx', 'omit' => [], 'repeat' => true]);
     }
 
     public function preview(GenerateRelatedDatasetRequest $request, string $scenario): View
     {
         $options = $request->options();
 
-        return $this->view($scenario, $options, $this->generator->generate($scenario, $options['count'], $options['seed'], $options['omit']));
+        return $this->view($scenario, $options, $this->generate($scenario, $options));
     }
 
     public function download(GenerateRelatedDatasetRequest $request, string $scenario): StreamedResponse|JsonResponse
     {
         $options = $request->options();
-        $tables = $this->generator->generate($scenario, $options['count'], $options['seed'], $options['omit']);
+        $tables = $this->generate($scenario, $options);
         $filename = 'nepdata_'.$scenario.'_seed-'.$options['seed'];
         $headers = ['X-Content-Type-Options' => 'nosniff', 'Cache-Control' => 'no-store'];
 
         if ($options['format'] === 'json') {
             return response()->json([
-                'meta' => ['scenario' => $scenario, 'seed' => $options['seed'], 'count' => $options['count'], 'synthetic' => true],
+                'meta' => ['scenario' => $scenario, 'seed' => $options['seed'], 'count' => $options['count'], 'synthetic' => true, 'repeated_columns' => $options['repeat']],
                 'tables' => $tables,
             ], 200, $headers + ['Content-Disposition' => 'attachment; filename="'.$filename.'.json"'], JSON_PRETTY_PRINT | JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES);
         }
@@ -49,6 +49,11 @@ class RelatedDatasetController extends Controller
         return response()->streamDownload(fn () => $this->exporter->xlsxTables($tables), $filename.'.xlsx', $headers + [
             'Content-Type' => 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
         ]);
+    }
+
+    private function generate(string $scenario, array $options): array
+    {
+        return $this->generator->generate($scenario, $options['count'], $options['seed'], $options['omit'], $options['repeat']);
     }
 
     private function view(string $scenario, array $options, array $tables = []): View

@@ -17,11 +17,13 @@ class RelatedDatasetGenerator
     public function __construct(
         private readonly DatasetGenerator $datasets,
         private readonly CustomerGenerator $customers,
+        private readonly DealershipDatasetGenerator $dealership,
     ) {}
 
-    public function generate(string $scenario, int $count, int $seed, array $omitted): array
+    public function generate(string $scenario, int $count, int $seed, array $omitted, bool $includeRepeated = true): array
     {
         $tables = match ($scenario) {
+            'autobedrijf' => $this->dealership->generate($count, $seed, $this->vehicles($count + (int) ceil($count / 3), $seed)),
             'registraties' => $this->registrations($count, $seed),
             'verhuur' => $this->rentals($count, $seed),
         };
@@ -29,11 +31,16 @@ class RelatedDatasetGenerator
 
         foreach (config('related_datasets')[$scenario]['tables'] as $name => $table) {
             $optional = array_diff_key($table['columns'], array_flip($table['required']));
-            $fields = array_diff_key($table['columns'], array_intersect_key($optional, array_flip($omitted[$name] ?? [])));
+            $excluded = $omitted[$name] ?? [];
+            if (! $includeRepeated) {
+                $excluded = array_merge($excluded, $table['repeated']);
+            }
+            $fields = array_diff_key($table['columns'], array_intersect_key($optional, array_flip($excluded)));
+            $recordTemplate = array_fill_keys(array_keys($fields), null);
             $result[$name] = [
                 'title' => $table['title'],
                 'columns' => $this->columns($fields),
-                'records' => array_map(static fn (array $row): array => array_intersect_key($row, $fields), $tables[$name]),
+                'records' => array_map(static fn (array $row): array => array_replace($recordTemplate, array_intersect_key($row, $fields)), $tables[$name]),
             ];
         }
 
@@ -67,6 +74,7 @@ class RelatedDatasetGenerator
             $registrations[] = [
                 'registratie_id' => sprintf('REG-%04d', $index + 1), 'klantnummer' => $customerId,
                 'voertuig_id' => $profile['voertuig_id'], 'kenteken' => $plate, 'op_naam_sinds' => $profile['op_naam_sinds'],
+                'klantnaam' => $profile['naam'], 'merk' => $profile['merk'], 'model' => $profile['model'],
             ];
         }
 
@@ -77,7 +85,7 @@ class RelatedDatasetGenerator
     {
         $vehicleCount = (int) ceil($count / 3);
         $companyCount = (int) ceil($count / 4);
-        $vehicles = $this->datasets->generate($this->columns(self::VEHICLE_COLUMNS), $vehicleCount, $seed, 'cars');
+        $vehicles = $this->vehicles($vehicleCount, $seed);
         foreach ($vehicles as $index => &$vehicle) {
             $vehicle['kenteken'] = $this->plate('H', $seed, $index);
         }
@@ -102,6 +110,7 @@ class RelatedDatasetGenerator
         $random = new DeterministicRandom($seed);
         $statuses = ['Afgerond', 'Lopend', 'Gereserveerd'];
         $locations = $rentals = [];
+        $branchNames = array_column($branches, 'vestigingsnaam', 'vestiging_id');
 
         for ($index = 0; $index < $count; $index++) {
             $vehicleIndex = $index % $vehicleCount;
@@ -120,12 +129,15 @@ class RelatedDatasetGenerator
             $pickup = $locations[$vehicleIndex] ?? $random->pick($branches)['vestiging_id'];
             $return = $random->pick($branches)['vestiging_id'];
             $locations[$vehicleIndex] = $return;
+            $company = $companies[$index % $companyCount];
 
             $rentals[] = [
                 'huur_id' => sprintf('HUUR-%04d', $index + 1),
-                'bedrijf_id' => $companies[$index % $companyCount]['bedrijf_id'],
+                'bedrijf_id' => $company['bedrijf_id'], 'bedrijfsnaam' => $company['bedrijfsnaam'], 'contactpersoon' => $company['contactpersoon'],
                 'voertuig_id' => $vehicle['voertuig_id'], 'kenteken' => $vehicle['kenteken'],
+                'merk' => $vehicle['merk'], 'model' => $vehicle['model'],
                 'ophaal_vestiging_id' => $pickup, 'inlever_vestiging_id' => $return,
+                'ophaal_vestigingsnaam' => $branchNames[$pickup], 'inlever_vestigingsnaam' => $branchNames[$return],
                 'huurstatus' => $status, 'starttijd' => $start->format('Y-m-d H:i:s'),
                 'geplande_eindtijd' => $end->format('Y-m-d H:i:s'), 'werkelijke_eindtijd' => $actualEnd?->format('Y-m-d H:i:s'),
             ];
@@ -137,6 +149,11 @@ class RelatedDatasetGenerator
     private function columns(array $types): array
     {
         return array_map(static fn (string $name, string $type): array => ['name' => $name, 'type' => $type], array_keys($types), array_values($types));
+    }
+
+    private function vehicles(int $count, int $seed): array
+    {
+        return $this->datasets->generate($this->columns(self::VEHICLE_COLUMNS), $count, $seed, 'cars');
     }
 
     private function plate(string $scenario, int $seed, int $index): string
