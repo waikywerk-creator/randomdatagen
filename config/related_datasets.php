@@ -20,6 +20,8 @@ return [
         'count_label' => 'Aantal occasions',
         'max_count' => 150,
         'reference_time' => '2026-07-01 00:00:00',
+        'default_period' => 'month',
+        'default_period_date' => '2026-06-30',
         'repeated_columns' => true,
         'joins' => 'Koppel op voertuig_id, klantnummer, vestiging_id en bron_id. Gebruik lead_id van lead naar verkooporder. Factuurregels verwijzen via order_id, werkorder_id of huur_id naar precies één transactie.',
         'tables' => [
@@ -43,7 +45,7 @@ return [
             'leads' => $table('Leads', 'Herkomst, reactietijd, proefrit, offerte en uitkomst van elke aanvraag.', ['lead_id', 'klantnummer', 'voertuig_id', 'vestiging_id', 'bron_id'], [
                 'leadkanaal' => 'text', 'aangemaakt_op' => 'datetime', 'eerste_reactie_op' => 'datetime', 'reactietijd_uren' => 'integer',
                 'proefrit_op' => 'datetime', 'offerte_op' => 'datetime', 'leadstatus' => 'text', 'afgesloten_op' => 'datetime',
-                'verliesreden' => 'text',
+                'verliesreden' => 'text', 'aangemaakt_in_periode' => 'boolean', 'afgesloten_in_periode' => 'boolean',
             ], ['kenteken', 'merk', 'model', 'klantnaam', 'vestigingsnaam']),
             'verkooporders' => $table('Verkooporders', 'Orders met en zonder lead, met afleverdatum, omzet en directe marge.', [
                 'order_id', 'lead_id', 'voorraad_id', 'voertuig_id', 'klantnummer', 'vestiging_id', 'bron_id',
@@ -66,21 +68,21 @@ return [
                 'omzet_ex_btw' => 'price', 'omzet_per_verhuurdag_ex_btw' => 'price',
                 'directe_kosten_ex_btw' => 'price', 'directe_marge_ex_btw' => 'price',
             ], ['kenteken', 'merk', 'model', 'klantnaam', 'ophaal_vestigingsnaam', 'inlever_vestigingsnaam']),
-            'verhuur_bezetting' => $table('Verhuurbezetting', 'Bezetting per huurauto en maand. Werkplaatsdagen tellen niet mee als beschikbaar.', [
-                'voertuig_id', 'vestiging_id', 'bron_id', 'maand',
+            'verhuur_bezetting' => $table('Verhuurbezetting', 'Bezetting per huurauto, voor de week of per maand. Werkplaatsdagen tellen niet mee als beschikbaar.', [
+                'voertuig_id', 'vestiging_id', 'bron_id', 'maand', 'periode_vanaf', 'periode_tot_en_met',
             ], [
-                'maand' => 'date', 'kalenderdagen' => 'integer', 'werkplaatsdagen' => 'integer',
+                'maand' => 'date', 'periode_vanaf' => 'date', 'periode_tot_en_met' => 'date', 'kalenderdagen' => 'integer', 'werkplaatsdagen' => 'integer',
                 'beschikbare_dagen' => 'integer', 'verhuurde_dagen' => 'integer', 'bezetting_pct' => 'percentage',
             ], ['kenteken', 'merk', 'model', 'vestigingsnaam']),
             'factuurregels' => $table('Factuurregels', 'Netto bedragen per regel voor auto’s, korting, werkplaats en verhuur.', [
                 'factuurregel_id', 'factuur_id', 'order_id', 'werkorder_id', 'huur_id', 'voertuig_id', 'klantnummer', 'vestiging_id', 'bron_id',
             ], [
-                'factuurdatum' => 'date', 'omzetstroom' => 'text', 'regelsoort' => 'text', 'bedrag_ex_btw' => 'price',
+                'factuurdatum' => 'date', 'in_periode' => 'boolean', 'omzetstroom' => 'text', 'regelsoort' => 'text', 'bedrag_ex_btw' => 'price',
             ], ['kenteken', 'klantnaam', 'vestigingsnaam']),
             'voertuigkosten' => $table('Voertuigkosten', 'Inkoop, voorbereiding, onderdelen, arbeid en kosten voor de huurvloot, per kostenregel.', [
                 'kosten_id', 'voorraad_id', 'werkorder_id', 'huur_id', 'voertuig_id', 'vestiging_id', 'bron_id',
             ], [
-                'kostendatum' => 'date', 'kostenstroom' => 'text', 'kostensoort' => 'text', 'bedrag_ex_btw' => 'price',
+                'kostendatum' => 'date', 'in_periode' => 'boolean', 'kostenstroom' => 'text', 'kostensoort' => 'text', 'bedrag_ex_btw' => 'price',
             ], ['kenteken', 'merk', 'model', 'vestigingsnaam']),
         ],
     ],

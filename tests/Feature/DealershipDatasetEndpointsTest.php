@@ -5,11 +5,62 @@ namespace Tests\Feature;
 use DateTimeImmutable;
 use PhpOffice\PhpSpreadsheet\Cell\DataType;
 use PhpOffice\PhpSpreadsheet\IOFactory;
+use PHPUnit\Framework\Attributes\DataProvider;
 use Tests\TestCase;
 
 class DealershipDatasetEndpointsTest extends TestCase
 {
     private const URL = '/gekoppelde-datasets/autobedrijf';
+
+    #[DataProvider('calendarPeriods')]
+    public function test_calendar_period_controls_dates_and_occupancy(string $type, string $date, string $from, string $to, int $buckets, int $days): void
+    {
+        $input = ['count' => 12, 'seed' => 30, 'format' => 'json', 'period' => $type, 'period_date' => $date];
+        $preview = $this->post(self::URL.'/preview', $input)->assertOk();
+        $response = $this->post(self::URL.'/download', $input)->assertOk()
+            ->assertJsonPath('meta.period', ['type' => $type, 'from' => $from, 'to' => $to]);
+        $tables = $response->json('tables');
+        $this->assertEquals($preview->viewData('tables'), $tables);
+        $this->assertStringContainsString("_{$type}_{$from}_{$to}_seed-30", $response->headers->get('Content-Disposition'));
+
+        $invoiceRows = $tables['factuurregels']['records'];
+        $this->assertNotEmpty($invoiceRows);
+        foreach ($invoiceRows as $row) {
+            $this->assertTrue($row['in_periode']);
+            $this->assertGreaterThanOrEqual($from, $row['factuurdatum']);
+            $this->assertLessThanOrEqual($to, $row['factuurdatum']);
+        }
+        $costRows = collect($tables['voertuigkosten']['records']);
+        $this->assertTrue($costRows->contains(fn (array $row) => $row['in_periode']));
+        $this->assertTrue($costRows->contains(fn (array $row) => ! $row['in_periode'] && $row['kostendatum'] < $from));
+
+        $rentals = collect($tables['verhuur']['records'])->groupBy('voertuig_id');
+        $occupancy = collect($tables['verhuur_bezetting']['records'])->groupBy('voertuig_id');
+        foreach ($occupancy as $vehicleId => $rows) {
+            $this->assertCount($buckets, $rows);
+            $this->assertSame($from, $rows->first()['periode_vanaf']);
+            $this->assertSame($to, $rows->last()['periode_tot_en_met']);
+            $this->assertSame($days, $rows->sum('kalenderdagen'));
+            $this->assertSame($rentals[$vehicleId]->sum('gebruikte_dagen'), $rows->sum('verhuurde_dagen'));
+        }
+    }
+
+    public static function calendarPeriods(): array
+    {
+        return [
+            'week across New Year' => ['week', '2026-01-04', '2025-12-29', '2026-01-04', 1, 7],
+            'month in leap year' => ['month', '2024-02-29', '2024-02-01', '2024-02-29', 1, 29],
+            'leap year' => ['year', '2024-06-30', '2024-01-01', '2024-12-31', 12, 366],
+        ];
+    }
+
+    public function test_invalid_period_input_is_returned_to_the_form(): void
+    {
+        $input = ['count' => 1, 'seed' => 30, 'format' => 'xlsx'];
+        $this->post(self::URL.'/download', $input + ['period' => 'quarter', 'period_date' => '2025-02-29'])
+            ->assertRedirect(self::URL)->assertSessionHasErrors(['period', 'period_date']);
+        $this->get(self::URL)->assertOk()->assertSee('Datum in de periode');
+    }
 
     public function test_dealership_transactions_reconcile_to_invoices_costs_and_master_data(): void
     {

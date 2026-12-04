@@ -2,6 +2,7 @@
 
 namespace App\Services;
 
+use App\Services\Support\DealershipPeriod;
 use App\Services\Support\DeterministicRandom;
 use DateTimeImmutable;
 use DateTimeZone;
@@ -20,10 +21,10 @@ class RelatedDatasetGenerator
         private readonly DealershipDatasetGenerator $dealership,
     ) {}
 
-    public function generate(string $scenario, int $count, int $seed, array $omitted, bool $includeRepeated = true): array
+    public function generate(string $scenario, int $count, int $seed, array $omitted, bool $includeRepeated = true, ?DealershipPeriod $period = null): array
     {
         $tables = match ($scenario) {
-            'autobedrijf' => $this->dealership->generate($count, $seed, $this->vehicles($count + (int) ceil($count / 3), $seed)),
+            'autobedrijf' => $this->dealership->generate($count, $seed, $this->vehicles($count + (int) ceil($count / 3), $seed, $period ? min(2025, (int) $period->start->format('Y')) : 2025), $period),
             'registraties' => $this->registrations($count, $seed),
             'verhuur' => $this->rentals($count, $seed),
         };
@@ -151,9 +152,9 @@ class RelatedDatasetGenerator
         return array_map(static fn (string $name, string $type): array => ['name' => $name, 'type' => $type], array_keys($types), array_values($types));
     }
 
-    private function vehicles(int $count, int $seed): array
+    private function vehicles(int $count, int $seed, int $vehicleYear = 2025): array
     {
-        return $this->datasets->generate($this->columns(self::VEHICLE_COLUMNS), $count, $seed, 'cars');
+        return $this->datasets->generate($this->columns(self::VEHICLE_COLUMNS), $count, $seed, 'cars', $vehicleYear);
     }
 
     private function plate(string $scenario, int $seed, int $index): string

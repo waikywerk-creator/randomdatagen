@@ -42,8 +42,23 @@
             <aside class="card config" aria-labelledby="related-settings">
                 <h2 id="related-settings">{{ $definition['label'] }}</h2>
                 <p class="hint">{{ $definition['description'] }}</p>
-                @if (isset($definition['reference_time']))
+                @if (isset($definition['reference_time']) && ! isset($definition['default_period']))
                     <p class="hint">Peilmoment {{ \Carbon\CarbonImmutable::parse($definition['reference_time'])->format('d-m-Y H:i') }}.</p>
+                @endif
+                @if (isset($definition['default_period']))
+                    <div class="field">
+                        <label for="related-period">Periode</label>
+                        <select id="related-period" name="period">
+                            @foreach (\App\Services\Support\DealershipPeriod::OPTIONS as $key => $label)
+                                <option value="{{ $key }}" @selected(($current['period'] ?? $definition['default_period']) === $key)>{{ $label }}</option>
+                            @endforeach
+                        </select>
+                    </div>
+                    <div class="field">
+                        <label for="related-period-date">Datum in de periode</label>
+                        <input id="related-period-date" name="period_date" type="date" min="{{ \App\Services\Support\DealershipPeriod::EARLIEST_DATE }}" max="{{ \App\Services\Support\DealershipPeriod::LATEST_DATE }}" value="{{ is_string($current['period_date'] ?? null) ? $current['period_date'] : $definition['default_period_date'] }}" aria-describedby="related-period-hint" required>
+                        <span class="hint" id="related-period-hint">Kies een datum in de gewenste kalenderweek, kalendermaand of het kalenderjaar. De week begint op maandag.</span>
+                    </div>
                 @endif
                 <div class="field">
                     <label for="related-count">{{ $definition['count_label'] }}</label>
@@ -107,6 +122,10 @@
     @if ($tables)
         <section aria-labelledby="related-preview-title" class="related-preview">
             <h2 id="related-preview-title">Voorbeeld per tabel</h2>
+            @if ($period)
+                <p class="hint">{{ $period->description() }}</p>
+                <p class="hint">Eerdere inkoopkosten en afspraken voor na de periode blijven zichtbaar als context. In Factuurregels en Voertuigkosten zie je aan <code>in_periode</code> welke regels in het gekozen tijdvak vallen.</p>
+            @endif
             @foreach ($tables as $table)
                 <article class="card preview">
                     <header class="section-head">

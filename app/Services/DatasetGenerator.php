@@ -47,7 +47,7 @@ class DatasetGenerator
     ) {}
 
     /** @return list<array<string, bool|int|float|string|null>> */
-    public function generate(array $columns, int $count, int $seed, string $dataset = 'people'): array
+    public function generate(array $columns, int $count, int $seed, string $dataset = 'people', int $vehicleYear = 2025): array
     {
         if ($count < 1 || $count > $this->catalog->countSettings($dataset)['max'] || count($columns) < 1 || count($columns) > config('datasets.max_columns')) {
             throw new InvalidArgumentException('Invalid dataset dimensions.');
@@ -56,6 +56,7 @@ class DatasetGenerator
         $people = $this->customers->generate($count, 'private', $this->seed($seed, 'people'));
         $companies = $this->customers->generate($count, 'business', $this->seed($seed, 'companies'));
         $maxCars = $this->catalog->presets()[$dataset]['max_cars_per_customer'] ?? 1;
+        $catalogue = array_values(array_filter(self::CARS, fn (array $model) => $model[2] <= $vehicleYear));
         $records = [];
 
         foreach ($people as $index => $person) {
@@ -67,7 +68,7 @@ class DatasetGenerator
             for ($carIndex = 0; $carIndex < $carCount; $carIndex++) {
                 $sequence = count($records) + 1;
                 $rowSeed = $this->seed($seed, 'row:'.$sequence);
-                $car = $this->car(new DeterministicRandom($this->seed($rowSeed, 'car')));
+                $car = $this->car(new DeterministicRandom($this->seed($rowSeed, 'car')), $catalogue, $vehicleYear);
                 $computer = $this->computer(new DeterministicRandom($this->seed($rowSeed, 'computer')));
                 $record = [];
 
@@ -124,10 +125,10 @@ class DatasetGenerator
         };
     }
 
-    private function car(DeterministicRandom $random): array
+    private function car(DeterministicRandom $random, array $catalogue, int $vehicleYear): array
     {
-        [$make, $model, $firstYear, $fuels] = $random->pick(self::CARS);
-        $year = $random->integer($firstYear, 2025);
+        [$make, $model, $firstYear, $fuels] = $random->pick($catalogue);
+        $year = $random->integer($firstYear, min($vehicleYear, 2025));
 
         return [
             'car_make' => $make,
@@ -135,7 +136,7 @@ class DatasetGenerator
             'car_year' => $year,
             'car_fuel' => $random->pick($fuels),
             'car_color' => $random->pick(['Zwart', 'Wit', 'Grijs', 'Blauw', 'Rood', 'Zilver', 'Groen']),
-            'car_mileage' => $random->integer(3000, 25000) * (2026 - $year),
+            'car_mileage' => $random->integer(3000, 25000) * ($vehicleYear + 1 - $year),
         ];
     }
 
